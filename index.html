@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="A privacy-friendly parked-use browser launcher with customizable favorites.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Tesla Lounge — Public Edition</title>
+<style>
+:root{color-scheme:dark;--bg:#10151b;--panel:#1b242d;--tile:#242f3a;--ink:#f2f6f8;--muted:#a9b8c5;--line:#3b4a58;--accent:#91e8ca}
+[data-theme=light]{color-scheme:light;--bg:#ebf0f4;--panel:#fff;--tile:#e6edf2;--ink:#172734;--muted:#4d6172;--line:#c5d2dc;--accent:#086f56}
+*{box-sizing:border-box}body{margin:0;padding:18px 24px;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}main{max-width:1600px;margin:auto}header,.bar,.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{margin-bottom:12px}h1{font-size:27px;margin:0;letter-spacing:-.6px}h2{font-size:18px;margin:0}small,p{color:var(--muted)}p{margin:8px 0}button,input,textarea,select{font:inherit;color:inherit;background:var(--tile);border:1px solid var(--line);border-radius:10px;padding:11px}button{cursor:pointer;min-height:46px}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent)}.clock{font-size:28px;font-weight:700;line-height:1.1}.tools{display:flex;align-items:center;gap:8px}.nav{display:flex;gap:8px;margin:12px 0;overflow:auto}.nav button{flex:1;white-space:nowrap}.active,.accent{color:var(--accent);border-color:var(--accent)}.notice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:12px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}.tile{display:flex;align-items:center;gap:12px;min-height:92px;border:1px solid var(--line);border-radius:12px;background:var(--tile);color:var(--ink);text-decoration:none;padding:13px;font-weight:650;font-size:18px}.tile:hover{border-color:var(--accent)}.icon{display:grid;place-items:center;flex:0 0 42px;height:42px;background:var(--panel);border-radius:11px;color:var(--accent);font-size:23px}.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.check{display:flex;align-items:center;gap:9px;background:var(--tile);border-radius:9px;padding:10px}.check input{width:20px;height:20px}.metric{background:var(--tile);padding:14px;border-radius:12px}.metric strong{font-size:27px;display:block}label{display:block;margin-bottom:8px}textarea{width:100%;resize:vertical;min-height:100px}.field{display:flex;gap:10px;flex-wrap:wrap}.field input{flex:1;min-width:100px}.hidden{display:none!important}footer{color:var(--muted);font-size:12px;margin-top:12px}@media(max-width:850px){body{padding:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}.tile{min-height:74px;font-size:16px}.notice{flex-wrap:wrap}}@media(min-width:1050px) and (max-height:800px){.tile{min-height:76px}body{padding:12px 18px}.panel{padding:12px}}
+</style>
+</head>
+<body><main>
+<header><div><h1>Tesla Lounge</h1><small id="date"></small></div><div class="tools"><span class="clock" id="clock"></span><button id="theme" aria-label="Change theme">◐</button></div></header>
+<div class="notice"><span id="parkText">Use only while parked. Parked status is not detected automatically.</span><button id="park" class="accent">I am parked</button></div>
+<nav id="nav" class="nav" aria-label="Sections"></nav>
+<div id="content"></div><footer>Independent browser companion. Not affiliated with Tesla. No vehicle integration, tracking or sign-in. External sites may require their own account and may not support playback in every browser.</footer>
+</main>
+<script>
+'use strict';
+const apps=[
+ ['calendar','▦','Google Calendar','https://calendar.google.com/','productivity'],
+ ['maps','⌖','Google Maps','https://maps.google.com/','productivity'],
+ ['gpt','✳','ChatGPT','https://chatgpt.com/','productivity'],
+ ['netflix','N','Netflix','https://www.netflix.com/','entertainment'],
+ ['prime','▶','Prime Video','https://www.primevideo.com/','entertainment'],
+ ['disney','D+','Disney+','https://www.disneyplus.com/','entertainment'],
+ ['youtube','▶','YouTube','https://www.youtube.com/','entertainment'],
+ ['spotify','♫','Spotify','https://open.spotify.com/','entertainment'],
+ ['apple','♫','Apple Music','https://music.apple.com/','entertainment'],
+ ['plex','P','Plex','https://app.plex.tv/','entertainment'],
+ ['radio','◉','Internet radio','https://radio.garden/','entertainment'],
+ ['gmail','✉','Gmail','https://mail.google.com/','productivity'],
+ ['waze','⌖','Waze','https://www.waze.com/live-map/','productivity'],
+ ['claude','✴','Claude','https://claude.ai/','productivity'],
+ ['gemini','✦','Gemini','https://gemini.google.com/','productivity'],
+ ['drive','△','Google Drive','https://drive.google.com/','productivity'],
+ ['charge','ϟ','Find Superchargers','https://www.tesla.com/findus','charging']
+];
+const $=q=>document.querySelector(q);
+function read(key,fallback){try{return JSON.parse(localStorage.getItem('lounge-public:'+key))??fallback}catch{return fallback}}
+function write(key,value){try{localStorage.setItem('lounge-public:'+key,JSON.stringify(value))}catch{}}
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let parked=false,page='home',theme=read('theme','auto'),favorites=read('favorites',['calendar','maps','gpt','netflix','prime','disney','youtube','spotify']),notes=read('notes','');
+if(!Array.isArray(favorites))favorites=[];
+const names={home:'Home',entertainment:'Entertainment',productivity:'Productivity',charging:'Charging',settings:'Settings'};
+function clock(){const now=new Date();$('#clock').textContent=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});$('#date').textContent=now.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}
+function applyTheme(){document.documentElement.dataset.theme=theme==='auto'?(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'):theme}
+function tile(a){return '<a class="tile" href="'+a[3]+'" rel="noopener noreferrer"><span class="icon">'+esc(a[1])+'</span>'+esc(a[2])+'</a>'}
+function tiles(a){return '<div class="grid">'+a.map(tile).join('')+'</div>'}
+function panel(title,body){return '<section class="panel"><h2>'+esc(title)+'</h2>'+body+'</section>'}
+function chargeCost(energy,tariff){return Number.isFinite(energy)&&energy>=0&&Number.isFinite(tariff)&&tariff>=0?energy*tariff:null}
+function render(){applyTheme();clock();$('#park').textContent=parked?'End parked mode':'I am parked';$('#parkText').textContent=parked?'Parked use confirmed locally. End this mode before driving.':'Use only while parked. Parked status is not detected automatically.';
+$('#nav').innerHTML=Object.entries(names).map(([p,n])=>'<button data-page="'+p+'" class="'+(p===page?'active':'')+'">'+n+'</button>').join('');
+let h='';
+if(page==='settings'){h=panel('Appearance','<label for="themeSelect">Theme</label><select id="themeSelect">'+['auto','light','dark'].map(t=>'<option value="'+t+'" '+(t===theme?'selected':'')+'>'+t+'</option>').join('')+'</select>')+panel('Choose your favorites','<div class="grid">'+apps.map(a=>'<label class="check"><input type="checkbox" data-fav="'+a[0]+'" '+(favorites.includes(a[0])?'checked':'')+'>'+esc(a[2])+'</label>').join('')+'</div><p>Preferences stay in this browser.</p>')}
+else if(!parked){h=panel('Parked mode','<p>Confirm that the vehicle is parked to open the launcher. This website cannot detect movement or control your car.</p>')}
+else if(page==='home'){h=panel('Favorites',tiles(apps.filter(a=>favorites.includes(a[0])))+(favorites.length?'':'<p>Choose favorites in Settings.</p>'))}
+else if(page==='entertainment'){h=panel('Watch & listen',tiles(apps.filter(a=>a[4]===page))+'<p>Use the native entertainment experience where available. Streaming support depends on the browser and service.</p>')}
+else if(page==='productivity'){h=panel('Productivity',tiles(apps.filter(a=>a[4]===page)))+panel('Local notes','<textarea id="notes" aria-label="Local notes" placeholder="Write a note…">'+esc(notes)+'</textarea><p>Notes are stored in this browser only; avoid sensitive information.</p>')}
+else if(page==='charging'){h=panel('Charging cost calculator','<div class="split"><div><label for="energy">Energy added (kWh)</label><input type="number" id="energy" min="0" step=".1" placeholder="0"><label for="tariff">Price per kWh (your currency)</label><input type="number" id="tariff" min="0" step=".01" placeholder="0"></div><div class="metric"><small>Estimated charging cost</small><strong id="cost">—</strong><p>Based only on your inputs. No vehicle data is collected.</p></div></div>'+tiles(apps.filter(a=>a[4]===page)))}
+$('#content').innerHTML=h;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.page){page=b.dataset.page;render()}else if(b.id==='park'){parked=!parked;if(!parked)page='home';render()}else if(b.id==='theme'){theme=theme==='dark'?'light':'dark';write('theme',theme);render()}});
+document.addEventListener('change',e=>{const x=e.target;if(x.id==='themeSelect'){theme=x.value;write('theme',theme);render()}else if(x.dataset.fav){favorites=x.checked?[...new Set([...favorites,x.dataset.fav])]:favorites.filter(a=>a!==x.dataset.fav);write('favorites',favorites);render()}});
+document.addEventListener('input',e=>{if(e.target.id==='notes'){notes=e.target.value;write('notes',notes)}if(e.target.id==='energy'||e.target.id==='tariff'){const a=$('#energy').value,b=$('#tariff').value,v=a===''||b===''?null:chargeCost(Number(a),Number(b));$('#cost').textContent=v===null?'—':v.toFixed(2)}});
+matchMedia('(prefers-color-scheme:light)').addEventListener('change',applyTheme);
+render();setInterval(clock,30000);
+</script></body></html>
